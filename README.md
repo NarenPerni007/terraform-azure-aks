@@ -9,8 +9,8 @@ Production-ready Terraform for deploying an Azure Kubernetes Service (AKS) clust
   - `snet-system` - system node pool (core AKS addons only)
   - `snet-user` - autoscaled workload node pool
   - `snet-ingress` - dedicated subnet for ingress controllers / App Gateway (toggleable)
-- **Network security group** on the workload subnets (allows Azure Load Balancer probes, denies other inbound)
-- **Route table** associated to the workload subnets (ready for forced tunneling through a firewall/NVA)
+- **Network security group** on all three subnets, including ingress (allows Azure Load Balancer probes, denies other inbound). The ingress subnet originally had no NSG or route table association, which is fixed now: the subnet meant to face incoming traffic should not be the least protected one.
+- **Route table** associated to all three subnets (ready for forced tunneling through a firewall/NVA)
 - **Log Analytics workspace** feeding **Container Insights** (toggleable)
 - **AKS cluster** with:
   - System-assigned managed identity (no service-principal secrets)
@@ -81,6 +81,7 @@ kubectl get nodes
 | `dns_prefix` | DNS prefix for the cluster FQDN | `string` | `"aksplatform"` |
 | `kubernetes_version` | K8s version (`null` = AKS default) | `string` | `null` |
 | `vnet_cidr` | VNet CIDR (subnets carved via `cidrsubnet`) | `string` | `"10.0.0.0/16"` |
+| `service_cidr` | Kubernetes service CIDR (must not overlap the VNet) | `string` | `"10.2.0.0/24"` |
 | `system_node_count` | Fixed system-pool node count | `number` | `2` |
 | `system_vm_size` | System-pool VM SKU | `string` | `"Standard_D4s_v5"` |
 | `user_vm_size` | User-pool VM SKU | `string` | `"Standard_D4s_v5"` |
@@ -125,5 +126,5 @@ The AKS-managed node resource group (`MC_...`) is deleted automatically with the
 - **azurerm 3.x to 4.x.** The provider constraint is now `~> 4.0`. Three breaking changes in 4.x touched this repo:
   - The `oms_agent` block was removed from `azurerm_kubernetes_cluster`. Control-plane logs now flow through an `azurerm_monitor_diagnostic_setting` resource (kube-apiserver, kube-audit, kube-controller-manager, kube-scheduler, plus AllMetrics) instead of the in-cluster agent addon.
   - `enable_auto_scaling` on the user node pool is now `auto_scaling_enabled`.
-  - `dns_service_ip` was removed from `network_profile`; the DNS service IP is inferred from `service_cidr` (10.2.0.0/24 here, so the DNS IP stays 10.2.0.10).
+  - `dns_service_ip` was removed from `network_profile`; the DNS service IP is inferred from `service_cidr` (10.2.0.0/24 by default here, so the DNS IP stays 10.2.0.10). That range is now the `service_cidr` variable instead of a hard coded string in `network_profile`, so changing the VNet layout does not leave a stale service range behind in the cluster block.
 - Run `terraform init -upgrade` to pull the new major version, and review the plan before applying. On an existing cluster, the provider upgrade itself should not force recreation, but confirm that in the plan.

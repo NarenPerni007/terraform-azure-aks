@@ -103,6 +103,14 @@ resource "azurerm_subnet_network_security_group_association" "user" {
   network_security_group_id = azurerm_network_security_group.aks.id
 }
 
+# The ingress subnet gets the same NSG. It was created without one, so the
+# subnet meant to face incoming traffic was the least protected of the three.
+resource "azurerm_subnet_network_security_group_association" "ingress" {
+  count                     = var.enable_ingress_subnet ? 1 : 0
+  subnet_id                 = azurerm_subnet.ingress[0].id
+  network_security_group_id = azurerm_network_security_group.aks.id
+}
+
 # ---------------------------------------------------------------------------
 # Route table: placeholder for forced tunneling.
 # Point 0.0.0.0/0 at an NVA / Azure Firewall here when egress must be
@@ -130,6 +138,12 @@ resource "azurerm_subnet_route_table_association" "system" {
 
 resource "azurerm_subnet_route_table_association" "user" {
   subnet_id      = azurerm_subnet.user.id
+  route_table_id = azurerm_route_table.aks.id
+}
+
+resource "azurerm_subnet_route_table_association" "ingress" {
+  count          = var.enable_ingress_subnet ? 1 : 0
+  subnet_id      = azurerm_subnet.ingress[0].id
   route_table_id = azurerm_route_table.aks.id
 }
 
@@ -181,7 +195,7 @@ resource "azurerm_kubernetes_cluster" "main" {
 
   network_profile {
     network_plugin    = "azure" # Azure CNI: pods get VNet IPs
-    service_cidr      = "10.2.0.0/24"
+    service_cidr      = var.service_cidr
     load_balancer_sku = "standard"
   }
 

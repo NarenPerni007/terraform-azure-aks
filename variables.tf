@@ -103,3 +103,14 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "service_cidr" {
+  description = "CIDR for Kubernetes services inside the cluster. It must not overlap the VNet CIDR, because pods get VNet addresses with Azure CNI while services get addresses from this range. The cluster DNS service IP is taken from this range by AKS."
+  type        = string
+  default     = "10.2.0.0/24"
+
+  validation {
+    condition     = can(cidrhost(var.service_cidr, 0))
+    error_message = "service_cidr must be a valid IPv4 CIDR block."
+  }
+}
